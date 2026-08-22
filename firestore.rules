@@ -1,0 +1,101 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // ===============================================================
+    // Assumed Data Model
+    // ===============================================================
+    //
+    // Collection: users
+    // Document ID: {userId} (matches Firebase Auth UID)
+    // Fields:
+    //   - uid: string (required) - The user's unique ID
+    //   - email: string (required) - The user's email address
+    //   - displayName: string (optional) - The user's name
+    //   - photoURL: string (optional) - The user's profile picture
+    //   - completedSubTopics: list (optional) - Array of strings (topicId:subTitle)
+    //   - completedSubItems: list (optional) - Array of strings (topicId:subTitle:itemTitle)
+    //   - quizScores: map (optional) - Map of string keys to number values
+    //   - lastUpdated: timestamp (optional) - Last sync timestamp
+    //
+    // ===============================================================
+
+    // ===============================================================
+    // Helper Functions
+    // ===============================================================
+    
+    function isAuthenticated() {
+      return request.auth != null;
+    }
+    
+    function isOwner(userId) {
+      return isAuthenticated() && request.auth.uid == userId;
+    }
+    
+    function isValidEmail(email) {
+      return email is string && email.matches("^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\\.[a-zA-Z]{2,}$");
+    }
+    
+    function isValidUrl(url) {
+      return url is string && (url.matches("^https://.*") || url.matches("^http://.*"));
+    }
+    
+    function isValidList(list, maxSize) {
+      return list is list && list.size() <= maxSize;
+    }
+    
+    function hasOnlyAllowedFields(fields) {
+      return request.resource.data.keys().hasOnly(fields);
+    }
+
+    // Check if the user is an admin
+    function isAdmin() {
+      return isAuthenticated() &&
+        (get(/databases/$(database)/documents/users/$(request.auth.uid)).data.role == 'admin' ||
+          (request.auth.token.email == "balaesakki114@gmail.com" && request.auth.token.email_verified == true));
+    }
+
+    // Domain Validator for User Progress
+    function isValidUserProgress(data) {
+      return hasOnlyAllowedFields(['uid', 'email', 'displayName', 'photoURL', 'role', 'unlockedAdvancedTopics', 'completedSubTopics', 'completedSubItems', 'quizScores', 'activeTopicId', 'activeSubTopicId', 'quizState', 'lastUpdated']) &&
+             data.uid is string && data.uid.size() > 0 && data.uid.size() < 128 &&
+             data.email is string && isValidEmail(data.email) &&
+             (!('displayName' in data) || (data.displayName is string && data.displayName.size() < 100)) &&
+             (!('photoURL' in data) || (isValidUrl(data.photoURL) && data.photoURL.size() < 500)) &&
+             (!('role' in data) || data.role in ['user', 'admin']) &&
+             (!('unlockedAdvancedTopics' in data) || isValidList(data.unlockedAdvancedTopics, 1000)) &&
+             (!('completedSubTopics' in data) || isValidList(data.completedSubTopics, 500)) &&
+             (!('completedSubItems' in data) || isValidList(data.completedSubItems, 2000)) &&
+             (!('quizScores' in data) || data.quizScores is map) &&
+             (!('activeTopicId' in data) || (data.activeTopicId is string && data.activeTopicId.size() < 100)) &&
+             (!('activeSubTopicId' in data) || (data.activeSubTopicId is string && data.activeSubTopicId.size() < 200)) &&
+             (!('quizState' in data) || data.quizState is map) &&
+             (!('lastUpdated' in data) || data.lastUpdated is timestamp);
+    }
+
+    // ===============================================================
+    // Rules
+    // ===============================================================
+
+    match /users/{userId} {
+      // Users can only read their own profile/progress
+      allow read: if isOwner(userId);
+      
+      // Users can only create their own profile/progress
+      // Only admins can set the role to admin
+      allow create: if isOwner(userId) && isValidUserProgress(request.resource.data) &&
+                    (request.resource.data.role == 'user' || isAdmin());
+      
+      // Users can only update their own profile/progress
+      // Only admins can change the role
+      allow update: if isOwner(userId) && isValidUserProgress(request.resource.data) &&
+                    request.resource.data.uid == resource.data.uid &&
+                    request.resource.data.email == resource.data.email &&
+                    (request.resource.data.role == resource.data.role || isAdmin());
+    }
+    
+    // Default deny
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

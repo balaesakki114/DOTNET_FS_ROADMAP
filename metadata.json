@@ -1,0 +1,6 @@
+{
+  "name": "DOT_NET_DEV_ROAD_MAP",
+  "description": "A comprehensive developer roadmap platform with phased learning paths, book chapters, real-world case studies, practice sandboxes, and interactive quizzes across .NET, EF Core, Microsoft Azure Cloud Mastery, System Design & Distributed Architecture, DSA, and modern Frontend Engineering (HTML/CSS, JS, React, Angular, Performance & Security).",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}
