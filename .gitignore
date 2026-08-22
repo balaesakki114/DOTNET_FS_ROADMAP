@@ -1,5 +1,6 @@
 # Dependencies
 node_modules/
+.firebase/
 
 # Production builds & outputs
 dist/
@@ -31,3 +32,4 @@ Thumbs.db
 *.njsproj
 *.sln
 *.sw?
+firebase-applet-config.json
